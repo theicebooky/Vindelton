@@ -162,3 +162,7 @@ allowlisted local redirect address.
 - `scripts/build-pages.mjs` produces the deployable `build/` folder.
 - `supabase/migrations/` holds the database schema and account access rules.
 - Third-party licenses ship alongside their bundled assets in `dist/`.
+
+
+
+Production site: https://vindelton.com/
