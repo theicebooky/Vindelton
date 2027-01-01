@@ -1,2 +1,0 @@
-# Vindelton
-Private workspace website
