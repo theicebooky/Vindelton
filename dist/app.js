@@ -322,6 +322,11 @@ function stat(label,value,name,destination,tint,color) {
 function heading(title,description,action='') {
   return '<div class="page-heading"><div><h1>' + title + '</h1><p class="description">' + description + '</p></div>' + action + '</div>';
 }
+function legalFooter() {
+  return '<footer class="workspace-legal"><small>© ' + today().slice(0,4) + ' Vindelton</small>' +
+    '<nav aria-label="Legal"><a href="privacy/">Privacy Policy</a>' +
+    '<a href="terms/">Terms of Service</a></nav></footer>';
+}
 function overview() {
   const projects = activeProjects();
   const actions = nextActions();
@@ -332,7 +337,7 @@ function overview() {
   const art = showCover ? photoImage('cover','hero-cover') : '<div class="hero-art" aria-hidden="true"><div class="orbit"></div></div>';
   return '<section class="hero' + (showCover ? ' has-cover' : '') + '">' + art + '<span class="eyebrow">' +
     icon('calendar') + dayText(today()) +
-    '</span><h1>Welcome, ' + escape(displayName()) + '.</h1><p>See what’s in motion and choose what to work on next.</p>' +
+    '</span><h1>Welcome, ' + escape(displayName()) + '.</h1><p>Plan projects, track tasks and deadlines, and organize notes in one workspace.</p>' +
     button('Open calendar','open-week','calendar') + '</section>' + (window.vindeltonAccounts?.overview() || '') + '<section class="stats" aria-label="Workspace totals">' +
     stat('Active projects',projects.length,'folder','projects','#efeaff','#5839c3') +
     stat('Next actions',actions.length,'check','actions','#e5f6ee','#217251') +
@@ -347,7 +352,8 @@ function overview() {
     '</div><section class="area-grid" aria-label="Areas of focus">' +
     state.areas.map(area => '<button class="area-card" data-view="' + area.id + '" style="--area:' + area.color + '">' + tile(areaIcon(area)) +
       '<strong>' + escape(area.label) + '</strong><small>' + projects.filter(project => project.area === area.id).length +
-      ' active projects</small></button>').join('') + '</section>';
+      ' active projects</small></button>').join('') + '</section>' +
+    (window.vindeltonAccounts?.ownsWorkspace() ? '' : legalFooter());
 }
 function filterBar(options) {
   return '<div class="toolbar" aria-label="Filter entries">' + options.map(([key,label]) =>
@@ -958,8 +964,9 @@ dialog.addEventListener('close',() => {
   document.querySelector('[data-action="choose-photo"][data-id="' + kind + '"]')?.focus();
 });
 function settingsPage() {
-  return heading('Settings','Customize your Focus Desk workspace.') +
-    (window.vindeltonAccounts?.settings() || '') + profilePanel() +
+  const account = window.vindeltonAccounts?.settings() || {};
+  return heading('Settings','Customize your Focus Desk workspace.',account.actions) +
+    (account.notice || '') + profilePanel() + (account.information || '') +
     '<div class="settings-panel">' + panel('Appearance','settings','<div class="settings-section form-grid">' +
       '<label>Color theme<select id="appearance-theme">' + options(Object.entries(themeColors),state.appearance.theme) + '</select></label>' +
       '<label>Display mode<select id="appearance-mode">' + options(Object.entries(appearanceModes),state.appearance.mode) + '</select></label></div>') +
@@ -974,7 +981,7 @@ function settingsPage() {
         iconAction('Edit ' + area.label,'edit-area','edit',area.id) +
         iconAction('Remove ' + area.label,'remove-area','trash',area.id) + '</li>').join('') + '</ul>' :
         '<p class="quiet-text">No focus areas. Add one to organize your entries.</p>',
-      button('Add area','add-area','plus','quiet')) + '</div>';
+      button('Add area','add-area','plus','quiet')) + '</div>' + legalFooter();
 }
 function areaEditor(area) {
   const color = area?.color || areaColors[0];

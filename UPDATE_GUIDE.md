@@ -1,5 +1,51 @@
 # Update the live Vindelton site
 
+## Settings layout update
+
+If the Account and Legal update is already deployed, replace `dist/app.js`,
+`dist/accounts.js`, and `dist/styles.css` and push to the branch Cloudflare Pages
+builds from. The public legal URLs are listed below.
+
+## Account layout, favicon, and public legal pages
+
+If the sign-in refresh is already deployed, copy these paths into your GitHub
+repository and push to the branch Cloudflare Pages builds from.
+
+- Replace `dist/index.html`, `dist/app.js`, `dist/accounts.js`, and `dist/styles.css`.
+- Add `dist/favicon.png`, `dist/favicon.ico`, `dist/legal.css`,
+  `dist/privacy/index.html`, and `dist/terms/index.html`.
+
+There are no Supabase schema or email-template changes for this update. If you
+have made other edits in GitHub, merge those edits before replacing a file.
+
+Before publishing the legal drafts, verify the operator's legal name, address
+and contact details required for your business and audience. Add them to the
+pages as applicable. The draft uses `support@vindelton.com`. Set up and test that
+mailbox or forwarding, or replace it with a public address you monitor. Confirm
+your actual email provider, retention and backup practices, deletion process,
+deployment geography, legal bases, and any analytics or other providers enabled
+outside this source. Update the policy to match and have it reviewed for the
+jurisdictions you serve.
+
+After Cloudflare deploys, open these URLs in a private window. In
+[Google Auth Platform → Branding](https://console.cloud.google.com/auth/branding),
+paste the URLs into the corresponding fields.
+
+| Google field | URL |
+| --- | --- |
+| Application home page | https://vindelton.com/ |
+| Application privacy policy link | https://vindelton.com/privacy/ |
+| Application terms of service link | https://vindelton.com/terms/ |
+
+The homepage is the guest workspace. The legal links appear at the bottom of
+that public view and in Settings. Verify ownership of `vindelton.com` in
+Google Search Console if Google asks. Follow
+[Google’s brand verification guide](https://developers.google.com/identity/verification/authentication-verification)
+to submit. This update does not change Google OAuth redirect URLs or identity
+linking configuration.
+
+## Earlier authentication and notes update
+
 This ZIP includes the sign-in layout refresh. If you already deployed the
 six-digit-code and notes update, copy only `dist/accounts.js`, `dist/styles.css`,
 `dist/google-g.png`, `dist/vendor/google-sans-latin-500.woff2`, and

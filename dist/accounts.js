@@ -154,15 +154,26 @@ function startAccounts(client,{authReturn=false,preview=false}={}) {
       syncError || (queued ? 'Saving…' : revision ? 'Saved to account' : 'Ready to sync');
   }
   function refreshSync() {
-    document.querySelectorAll('[data-account-sync]').forEach(node => { node.textContent = syncBadge(); });
+    document.querySelectorAll('[data-account-sync]').forEach(node => {
+      node.textContent = syncBadge();
+      node.dataset.syncState = syncState();
+    });
     document.querySelectorAll('[data-account="retry-sync"]').forEach(node => { node.hidden = !syncError || conflict; });
     document.querySelectorAll('[data-account="download-draft"],[data-account="load-cloud"]').forEach(node => {
       node.hidden = !conflict;
     });
   }
+  function syncState() {
+    if (conflict || syncError) return 'attention';
+    if (!queued && revision) return 'saved';
+    return 'pending';
+  }
+  function syncStatus() {
+    return '<p class="description account-sync" data-account-sync data-sync-state="' + syncState() +
+      '" role="status">' + escape(syncBadge()) + '</p>';
+  }
   function syncControls() {
-    return '<p class="description" data-account-sync role="status">' + escape(syncBadge()) + '</p>' +
-      control('Retry save','retry-sync','quiet',syncError && !conflict ? '' : 'hidden') +
+    return control('Retry save','retry-sync','quiet',syncError && !conflict ? '' : 'hidden') +
       control('Download my edits','download-draft','quiet',conflict ? '' : 'hidden') +
       control('Open saved workspace','load-cloud','quiet',conflict ? '' : 'hidden');
   }
@@ -181,23 +192,34 @@ function startAccounts(client,{authReturn=false,preview=false}={}) {
       text = 'Choose a permanent username and a nickname.';
       buttons = control('Set up profile','onboarding','primary') + control('Sign out','signout','quiet');
     } else if (isOverview) {
-      if (revision || !hasDraft() || queued) return syncError || conflict ? '<div class="account-strip">' + syncControls() + '</div>' : '';
+      if (revision || !hasDraft() || queued) return syncError || conflict ? '<div class="account-strip">' + syncStatus() + syncControls() + '</div>' : '';
       title = 'Bring your guest work with you';
       text = 'You have a guest draft in this browser. Copy it into your new account.';
       buttons = control('Import browser draft','import','primary');
-    } else {
-      const hasGoogle = user.identities?.some(identity => identity.provider === 'google');
-      const hasEmail = user.identities?.some(identity => identity.provider === 'email');
-      return '<div class="account-strip"><div><h2>Account</h2><p class="description">@' + escape(profile.username) +
-        ' · ' + escape(user.email || '') + '</p>' + syncControls() + '</div><div class="account-actions">' +
-        control('Edit nickname','nickname') +
-        (hasEmail ? control('Change password','change-password') : '') +
-        (hasGoogle ? '<span class="description">Google connected</span>' : control('Connect Google','link-google')) +
-        (!revision && !queued && hasDraft() ? control('Import browser draft','import') : '') +
-        control('Sign out','signout','quiet') + '</div></div>';
-    }
+    } else return '';
     return '<section class="account-strip"><div><h2>' + title + '</h2><p class="description">' + text +
       '</p></div><div class="account-actions">' + buttons + '</div></section>';
+  }
+
+  function accountSettings() {
+    if (status !== 'ready' || !profile) return {notice:accountPanel(false)};
+    const hasGoogle = user.identities?.some(identity => identity.provider === 'google');
+    const hasEmail = user.identities?.some(identity => identity.provider === 'email');
+    const actions = '<div class="account-actions settings-account-actions" role="group" aria-label="Account actions">' +
+      control('Edit nickname','nickname') +
+      (hasEmail ? control('Change password','change-password') : '') +
+      (hasGoogle ? '' : control('Connect Google','link-google')) +
+      control('Sign out','signout','quiet') + '</div>';
+    const details = '<dl class="account-details"><div><dt>Username</dt><dd>@' + escape(profile.username) + '</dd></div>' +
+      '<div><dt>Nickname</dt><dd>' + escape(profile.nickname) + '</dd></div>' +
+      '<div><dt>Email address</dt><dd>' + escape(user.email || 'Unavailable') + '</dd></div>' +
+      '<div><dt>Google sign-in</dt><dd class="account-google-state"><img width="16" height="16" src="google-g.png" alt="">' +
+      (hasGoogle ? 'Connected' : 'Not connected') + '</dd></div></dl>';
+    const recovery = '<div class="account-actions account-sync-actions">' + syncControls() +
+      (!revision && !queued && hasDraft() ? control('Import browser draft','import') : '') + '</div>';
+    const information = '<div class="settings-panel account-information">' +
+      panel('Account information','briefcase',details + recovery,syncStatus()) + '</div>';
+    return {actions,information};
   }
 
   async function loadAccount(nextUser,{discard=false}={}) {
@@ -310,7 +332,7 @@ function startAccounts(client,{authReturn=false,preview=false}={}) {
 
   window.vindeltonAccounts = {
     displayName,ownsWorkspace:() => Boolean(user),persist,
-    overview:() => accountPanel(true),settings:() => accountPanel(false),
+    overview:() => accountPanel(true),settings:accountSettings,
     noteGuestEdit:() => { if (!user) guestEdited = true; }
   };
   render();
