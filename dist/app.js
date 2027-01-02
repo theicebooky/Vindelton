@@ -4,6 +4,7 @@ const customIconIds = new Set(Object.keys(iconLibrary));
 Object.assign(iconLibrary,tablerIconLibrary);
 
 const icons = {
+  sidebar:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
   menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
   compass:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
   home:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -162,8 +163,11 @@ try {
 let view = 'overview';
 let openProjectId = '';
 let matrixKind = 'task';
+let deadlineKind = 'project';
 let projectSort = 'due';
 let projectListSort = 'due';
+let groupProjectsByArea = false;
+let selectedProjectArea = null;
 let groupProjectTasks = true;
 let filter = '';
 let noteTimer;
@@ -450,26 +454,55 @@ function templatesPage() {
       '</pre>' + button('Use template','template','plus','secondary','data-id="' + i + '"') + '</section>').join('') + '</div>';
 }
 const projectListSortOptions = [
-  ['due','Due date (soonest first)'],['area','Area of focus'],
+  ['due','Due date (soonest first)'],
   ['newest','Date created (newest first)'],['oldest','Date created (oldest first)'],
   ['title','Name (A–Z)'],['updated','Recently updated']
 ];
+const unassignedProjectArea = {id:'',label:'No area',color:'var(--muted)'};
+function projectGrid(projects) {
+  return '<div class="progress-grid">' + projects.map(project => projectCard(project,false)).join('') + '</div>';
+}
+function projectAreaSection(area,projects) {
+  return '<section class="project-area-section" aria-labelledby="project-area-' + area.id + '" style="--area:' + area.color + '">' +
+    '<h2 class="project-area-heading" id="project-area-' + area.id + '">' + escape(area.label) + '</h2>' +
+    projectGrid(projects) + '</section>';
+}
+function projectsByArea(projects) {
+  const groups = new Map();
+  for (const project of projects) {
+    if (!groups.has(project.area)) groups.set(project.area,[]);
+    groups.get(project.area).push(project);
+  }
+  return '<div class="project-area-groups">' + [...state.areas,unassignedProjectArea]
+    .filter(area => groups.has(area.id))
+    .map(area => projectAreaSection(area,groups.get(area.id))).join('') + '</div>';
+}
+function projectAreaControls(areas) {
+  const choices = [{id:null,label:'All areas'},...areas];
+  return '<div class="project-area-controls"><div class="project-area-filter">' +
+    '<span aria-hidden="true">Area:</span><div class="project-area-picker" role="group" aria-label="Area">' +
+    choices.map(area => button(
+      (area.color ? '<span class="dot" style="--area:' + area.color + '" aria-hidden="true"></span>' : '') + escape(area.label),
+      'project-area','','secondary','data-id="' + (area.id ?? '') + '"' +
+      (area.id === null ? ' data-all-areas' : '') + ' aria-pressed="' + (selectedProjectArea === area.id) + '"'
+    )).join('') + '</div></div>' +
+    (selectedProjectArea === null ?
+      '<button type="button" class="button secondary project-group-toggle" data-action="group-projects-by-area" role="switch" aria-checked="' +
+      groupProjectsByArea + '"><span class="switch-track" aria-hidden="true"></span>Group by area</button>' : '') + '</div>';
+}
 function projectsPage() {
   const wanted = filter || 'active';
   // Entries stay in creation order when edited. New entries go at the front.
-  const projects = state.items.filter(item => item.kind === 'project' && (wanted === 'all' || item.status === wanted));
-  const byDue = byDate('due');
+  const allProjects = state.items.filter(item => item.kind === 'project');
+  const areas = allProjects.some(project => !project.area) ? [...state.areas,unassignedProjectArea] : state.areas;
+  if (selectedProjectArea !== null && !areas.some(area => area.id === selectedProjectArea)) selectedProjectArea = null;
+  const projects = allProjects.filter(item => (wanted === 'all' || item.status === wanted) &&
+    (selectedProjectArea === null || item.area === selectedProjectArea));
   switch (projectListSort) {
-    case 'area': {
-      const rank = new Map(state.areas.map((area,index) => [area.id,index]));
-      const order = project => rank.get(project.area) ?? rank.size;
-      projects.sort((a,b) => order(a) - order(b) || byDue(a,b));
-      break;
-    }
     case 'oldest': projects.reverse(); break;
     case 'title': projects.sort((a,b) => a.title.localeCompare(b.title)); break;
     case 'updated': projects.sort((a,b) => b.updated.localeCompare(a.updated)); break;
-    case 'due': projects.sort(byDue); break;
+    case 'due': projects.sort(byDate('due')); break;
   }
   return heading('Projects','Review active work and revisit paused or completed projects.',
     button('New project','new-project','plus','primary')) +
@@ -477,21 +510,23 @@ function projectsPage() {
     filterBar([['','Active'],['paused','Paused'],['done','Done'],['all','All']]) +
     '<label>Sort by <select id="project-list-sort">' + options(projectListSortOptions,projectListSort) +
     '</select></label></div>' +
-    (projects.length ? '<div class="progress-grid">' + projects.map(project => projectCard(project,false)).join('') + '</div>' :
-      '<section class="panel">' + empty('folder','No projects in this view','New active projects appear here.') + '</section>');
+    projectAreaControls(areas) +
+    (projects.length ? (selectedProjectArea === null && groupProjectsByArea ? projectsByArea(projects) : projectGrid(projects)) :
+      '<section class="panel">' + empty('folder','No projects in this view','Try another status or area.') + '</section>');
 }
 function deadlinesPage() {
+  const showProjects = deadlineKind === 'project';
   const deadlines = state.items.filter(item =>
-    actionable(item) && item.due && (filter === 'all' || item.status !== 'done')).sort(byDate('due'));
+    item.kind === deadlineKind && item.due && (filter === 'all' || item.status !== 'done')).sort(byDate('due'));
   return heading('Deadlines','Review the due dates you’ve entered, including overdue work.',
     button('Add dated task','new-task','plus','primary')) +
-    filterBar([['','Open'],['all','All']]) +
-    '<div class="deadline-groups">' +
-    [['project','Project deadlines','folder'],['task','Task deadlines','check']].map(([kind,label,name]) => {
-      const items = deadlines.filter(item => item.kind === kind);
-      return panel(label,name,items.length ? rows(items) :
-        '<p class="quiet-text">No ' + (filter === 'all' ? '' : 'open ') + kind + ' deadlines.</p>');
-    }).join('') + '</div>';
+    '<div class="deadline-controls"><div class="toolbar" role="group" aria-label="Deadline type">' +
+    [['project','Projects'],['task','Tasks']].map(([kind,label]) =>
+      button(label,'deadline-kind','','secondary','data-id="' + kind + '" aria-pressed="' + (deadlineKind === kind) + '"')).join('') +
+    '</div>' + filterBar([['','Open'],['all','All']]) + '</div>' +
+    panel(showProjects ? 'Project deadlines' : 'Task deadlines',showProjects ? 'folder' : 'check',
+      deadlines.length ? rows(deadlines) :
+        '<p class="quiet-text">No ' + (filter === 'all' ? '' : 'open ') + deadlineKind + ' deadlines.</p>');
 }
 function content() {
   const project = itemFor(openProjectId);
@@ -559,7 +594,14 @@ function render() {
   document.querySelector('#area-nav').innerHTML = areas;
   document.querySelector('#mobile-workspace-nav').innerHTML = workspace;
   document.querySelector('#mobile-area-nav').innerHTML = areas;
+  const areaPickerScroll = main.querySelector('.project-area-picker')?.scrollLeft;
   main.innerHTML = (startupIssue ? '<p class="quiet-text" role="alert">' + escape(startupIssue) + '</p>' : '') + content();
+  const areaPicker = main.querySelector('.project-area-picker');
+  if (areaPicker) {
+    const selected = areaPicker.querySelector('[aria-pressed="true"]');
+    areaPicker.scrollLeft = areaPickerScroll ??
+      Math.max(0,selected.getBoundingClientRect().right - areaPicker.getBoundingClientRect().right + 4);
+  }
 }
 function navigate(destination) {
   if (destination !== 'settings' && !Object.hasOwn(views,destination) && !areaFor(destination)) return;
@@ -1084,6 +1126,12 @@ document.addEventListener('click',event => {
   const {action,id} = control.dataset;
   const item = itemFor(id);
   switch (action) {
+    case 'toggle-sidebar': {
+      if (mobileLayout.matches) break;
+      const collapsed = document.body.classList.toggle('sidebar-collapsed');
+      document.querySelector(collapsed ? '.sidebar-show' : '.sidebar-hide').focus({preventScroll:true});
+      break;
+    }
     case 'open-mobile-menu':
       if (mobileLayout.matches && !mobileMenu.open) {
         mobileMenu.showModal();
@@ -1103,7 +1151,27 @@ document.addEventListener('click',event => {
     case 'new-note': editor(null,{kind:filter === 'decision' ? 'decision' : 'note'},['note','decision']); break;
     case 'new-template-entry': editor(null,{},Object.keys(kinds)); break;
     case 'new-task': editor(null,{kind:'task'}); break;
-    case 'new-project': editor(null,{kind:'project'}); break;
+    case 'new-project':
+      editor(null,{kind:'project',area:view === 'projects' ? selectedProjectArea || '' : ''});
+      break;
+    case 'project-area': {
+      const allAreas = control.hasAttribute('data-all-areas');
+      selectedProjectArea = allAreas ? null : id;
+      render();
+      const selected = main.querySelector('.project-area-picker [aria-pressed="true"]');
+      selected?.focus({preventScroll:true});
+      break;
+    }
+    case 'group-projects-by-area':
+      groupProjectsByArea = !groupProjectsByArea;
+      render();
+      main.querySelector('.project-group-toggle')?.focus({preventScroll:true});
+      break;
+    case 'deadline-kind':
+      deadlineKind = id;
+      render();
+      main.querySelector('[data-action="deadline-kind"][aria-pressed="true"]')?.focus({preventScroll:true});
+      break;
     case 'new-area': editor(null,{area:view}); break;
     case 'open-project':
       if (item?.kind === 'project') {
@@ -1420,5 +1488,17 @@ window.addEventListener('storage',event => {
     if (!pendingWeekSave) render();
   } catch { flash('Changes from another tab could not be read.'); }
 });
+const desktopSidebar = document.querySelector('.sidebar');
+desktopSidebar.id = 'desktop-sidebar';
+const sidebarBrand = desktopSidebar.querySelector('.brand');
+const sidebarHeader = document.createElement('div');
+sidebarHeader.className = 'sidebar-header';
+sidebarBrand.before(sidebarHeader);
+sidebarHeader.append(sidebarBrand);
+sidebarHeader.insertAdjacentHTML('beforeend',
+  '<button type="button" class="icon-button sidebar-hide" data-action="toggle-sidebar" aria-label="Hide sidebar" aria-controls="desktop-sidebar" aria-expanded="true" title="Hide sidebar">' +
+  icon('sidebar') + '</button>');
+main.insertAdjacentHTML('beforebegin','<div class="sidebar-reopen">' +
+  button('Show sidebar','toggle-sidebar','sidebar','secondary sidebar-show','aria-controls="desktop-sidebar" aria-expanded="false"') + '</div>');
 document.querySelectorAll('[data-icon]').forEach(element => { element.insertAdjacentHTML('afterbegin',icon(element.dataset.icon)); });
 render();
