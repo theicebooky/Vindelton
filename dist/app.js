@@ -568,6 +568,7 @@ function navigate(destination) {
 }
 
 function openDialog(title,inner) {
+  dialog.classList.remove('writing-dialog');
   delete dialog.dataset.todoDay;
   if (!dialog.open) returnFocus = document.activeElement;
   dialog.innerHTML = '<div class="section-head"><h2 id="dialog-title">' + title +
@@ -632,7 +633,7 @@ function editor(item, defaults={}, allowedKinds) {
     '<div class="flags" id="flags"><label><input class="check" type="checkbox" name="urgent" ' + (draft.urgent ? 'checked' : '') +
     '> Urgent</label><label><input class="check" type="checkbox" name="important" ' + (draft.important ? 'checked' : '') +
     '> Important long term</label></div>' +
-    '<label>Details<textarea name="body" rows="5" placeholder="Notes, next steps, or decision rationale">' + escape(draft.body) + '</textarea></label>' +
+    '<label class="entry-body-label"><span id="entry-body-title">Details</span><textarea name="body" rows="5" placeholder="Notes, next steps, or decision rationale">' + escape(draft.body) + '</textarea></label>' +
     '<fieldset id="entry-photos" class="entry-photos"><legend>Pictures</legend><div id="entry-gallery"></div>' +
     '<label class="entry-upload">Add pictures<input type="file" id="entry-upload" accept="' + photoTypes + '" multiple></label>' +
     '<p id="entry-photo-status" role="status" hidden></p></fieldset>' +
@@ -653,6 +654,11 @@ function syncFields() {
   if (!form) return;
   const kind = form.elements.kind.value;
   const canPlan = kind === 'task' || kind === 'project';
+  const writing = kind === 'note' || kind === 'decision';
+  dialog.classList.toggle('writing-dialog',writing);
+  form.querySelector('#entry-body-title').textContent = kind === 'note' ? 'Note' : kind === 'decision' ? 'Decision' : 'Details';
+  form.elements.body.placeholder = kind === 'note' ? 'Start writing…' : kind === 'decision' ?
+    'Write the decision and what led to it…' : 'Notes, next steps, or decision rationale';
   form.querySelector('#project-field').hidden = kind === 'project';
   form.querySelector('#dates').hidden = !canPlan;
   form.querySelector('#flags').hidden = !canPlan;

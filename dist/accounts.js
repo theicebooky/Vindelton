@@ -1,21 +1,22 @@
 'use strict';
 
 if (accountConfig.url && accountConfig.publishableKey.startsWith('sb_publishable_')) {
+  const authReturn = /(?:[?&#]|^)(?:code|error|error_code)=/.test(location.search + location.hash);
   const sdk = document.createElement('script');
   sdk.src = 'vendor/supabase-2.121.0.js';
   sdk.onload = () => startAccounts(window.supabase.createClient(accountConfig.url,accountConfig.publishableKey,{
     auth:{flowType:'pkce',detectSessionInUrl:true,persistSession:true}
-  }));
+  }),{authReturn});
   sdk.onerror = () => flash('Account sign-in could not load. Your browser draft is still available.');
   document.head.append(sdk);
 }
 
-function startAccounts(client) {
+function startAccounts(client,{authReturn=false,preview=false}={}) {
   const accountDialog = document.createElement('dialog');
   accountDialog.id = 'account-dialog';
   accountDialog.setAttribute('aria-labelledby','account-title');
   document.body.append(accountDialog);
-  const redirectTo = new URL('./',location.href).href;
+  const redirectTo = preview ? 'http://localhost/' : new URL('./',location.href).href;
   let user = null;
   let profile = null;
   let status = 'guest';
@@ -27,24 +28,37 @@ function startAccounts(client) {
   let conflict = false;
   let guestEdited = false;
   let recovery = false;
+  let emailVerified = false;
+  let challenge = null;
   const interrupted = new Map();
 
   const control = (label,action,style='secondary',attributes='') => '<button type="button" class="button ' +
     style + '" data-account="' + action + '" ' + attributes + '>' + label + '</button>';
   const submit = label => '<button class="button primary" type="submit">' + label + '</button>';
   const note = () => '<p class="account-feedback" role="status" hidden></p>';
-  const form = (mode,contents) => '<form class="editor" data-account-form="' + mode + '">' + contents + note() + '</form>';
-  const email = '<label>Email<input name="email" type="email" autocomplete="email" required autofocus></label>';
-  const password = (label,autocomplete) => '<label>' + label + '<input name="password" type="password" autocomplete="' +
-    autocomplete + '"' + (autocomplete === 'new-password' ? ' minlength="8"' : '') + ' required></label>';
+  const form = (mode,contents) => '<form class="editor" data-account-form="' + mode + '">' + contents + '</form>';
+  const emailField = (address='',focus=false) => '<label>Email address<input name="email" type="email" autocomplete="email" value="' +
+    escape(address) + '" placeholder="you@example.com" required' + (focus ? ' autofocus' : '') + '></label>';
+  const password = (label,autocomplete) => '<label for="account-password">' + label + '</label>' +
+    '<div class="account-password-field"><input id="account-password" name="password" type="password" autocomplete="' +
+    autocomplete + '"' + (autocomplete === 'new-password' ? ' minlength="8"' : '') + ' required>' +
+    control('Show','show-password','quiet','aria-label="Show password"') + '</div>';
+  const google = '<button class="account-google" type="button" data-account="google">' +
+    '<img width="18" src="google-g.png" alt=""><span>Continue with Google</span></button>';
   const displayName = () => profile?.nickname || 'Guest';
 
   function openAccount(title,inner) {
     if (mobileMenu.open) mobileMenu.close();
-    accountDialog.innerHTML = '<div class="section-head"><h2 id="account-title">' + title +
-      '</h2>' + control(icon('close'),'close','quiet','aria-label="Close account dialog"') + '</div>' + inner;
+    accountDialog.innerHTML = '<div class="account-dialog-top"><span class="brand-icon" aria-hidden="true"></span>' +
+      '<span class="account-wordmark">Vindelton</span>' +
+      (preview ? '<span class="account-preview-label" title="Use a sample email and password">Preview</span>' : '') +
+      control(icon('close'),'close','quiet','aria-label="Close account dialog"') + '</div>' +
+      '<div class="account-dialog-content"><h2 id="account-title">' + title + '</h2>' +
+      note() + inner + '</div>';
     if (!accountDialog.open) accountDialog.showModal();
-    accountDialog.querySelector('[autofocus]')?.focus();
+    const first = accountDialog.querySelector('[autofocus]') || accountDialog.querySelector('#account-title');
+    first.tabIndex = first.matches('h2') ? -1 : 0;
+    first.focus();
   }
   function message(text,error=false) {
     const feedback = accountDialog.open && accountDialog.querySelector('.account-feedback');
@@ -53,20 +67,46 @@ function startAccounts(client) {
     feedback.hidden = false;
     feedback.classList.toggle('error',error);
   }
-  function authDialog(mode) {
+  function authDialog(mode,address='') {
     const signup = mode === 'signup';
     const reset = mode === 'reset';
-    openAccount(reset ? 'Reset password' : signup ? 'Create account' : 'Sign in',
-      form(mode,'<p class="description">' + (reset ? 'We’ll email you a secure reset link.' :
-        'Save your workspace and open it on your other devices.') + '</p>' + email +
-        (reset ? '' : password('Password',signup ? 'new-password' : 'current-password')) +
-        '<footer>' + submit(reset ? 'Send reset link' : signup ? 'Create account' : 'Sign in') + '</footer>') +
+    const intro = reset ? 'Enter your email address to request a password reset code.' :
+      signup ? 'Save your workspace and pick up on any device.' : '';
+    openAccount(reset ? 'Reset your password' : signup ? 'Create your account' : 'Sign in to Vindelton',
+      (intro ? '<p class="description account-intro">' + intro + '</p>' : '') +
+      form(mode,emailField(address,reset) + (reset ? '' : password('Password',signup ? 'new-password' : 'current-password')) +
+        (signup ? '<small>Use at least 8 characters.</small>' : '') +
+        (!signup && !reset ? '<div class="account-forgot">' + control('Forgot password?','reset','quiet') + '</div>' : '') +
+        submit(reset ? 'Send reset code' : signup ? 'Create account' : 'Sign in')) +
       '<div class="account-alternatives">' + (reset ? control('Back to sign in','signin','quiet') :
-        control('Continue with Google','google') + control(signup ? 'Sign in' : 'Create account',signup ? 'signin' : 'signup','quiet') +
-        (!signup ? control('Forgot password?','reset','quiet') : '')) + '</div>');
+        '<span>' + (signup ? 'Already have an account?' : 'New to Vindelton?') + '</span>' +
+        control(signup ? 'Sign in' : 'Create account',signup ? 'signin' : 'signup','quiet')) + '</div>' +
+      (reset ? '' : '<div class="account-divider" aria-hidden="true"><span>or</span></div>' + google));
+  }
+  function showCode(type,address) {
+    challenge = {type,address};
+    const reset = type === 'recovery';
+    openAccount(reset ? 'Enter your reset code' : 'Verify your email',form('code',
+      '<p class="description">Enter the six-digit code for <strong>' + escape(address) + '</strong>.</p>' +
+      (preview ? '<p class="description">Preview code <strong>123456</strong></p>' : '') +
+      '<label>Verification code<input class="auth-code" name="code" type="text" inputmode="numeric" ' +
+      'autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus placeholder="000000"></label>' +
+      submit(reset ? 'Verify reset code' : 'Verify email')) +
+      '<div class="account-alternatives">' + control('Resend code','resend-code','quiet') +
+      control(reset ? 'Use another address' : 'Back to sign in',reset ? 'reset' : 'signin','quiet') + '</div>');
+  }
+  function authError(error,fallback) {
+    if (error.code === 'invalid_credentials') return 'The email or password is incorrect. Try again or reset your password.';
+    if (error.code === 'otp_expired') return 'That code is incorrect or has expired. Check your newest email or request another code.';
+    if (error.code === 'weak_password' || error.code === 'same_password') return 'Choose a new password that meets the password requirements.';
+    if (error.status === 429 || ['over_email_send_rate_limit','over_request_rate_limit'].includes(error.code)) {
+      return 'Too many requests. Wait a minute before trying again.';
+    }
+    return fallback;
   }
   function onboarding() {
     openAccount('Set up your profile',form('profile',
+      (emailVerified ? '<p class="account-confirmed" role="status">Email verified. Choose your username to finish.</p>' : '') +
       '<label>Username<input name="username" required minlength="3" maxlength="24" autocapitalize="none" ' +
       'autocomplete="username" spellcheck="false" pattern="[a-z][a-z0-9_]{2,23}" autofocus></label>' +
       '<p class="description">Use a lowercase letter first, then letters, numbers, or underscores. Your username is permanent.</p>' +
@@ -172,6 +212,7 @@ function startAccounts(client) {
     status = nextUser ? 'loading' : 'guest';
     if (!nextUser) {
       recovery = false;
+      emailVerified = false;
       try { useWorkspace(guestSnapshot()); } catch { useWorkspace(null); startupIssue = 'This browser’s draft could not be read.'; }
       render();
       return;
@@ -208,7 +249,11 @@ function startAccounts(client) {
     if (status === 'ready') {
       if (recovery) updatePassword();
       else if (!profile) onboarding();
-      else if (accountDialog.open) accountDialog.close();
+      else {
+        if (accountDialog.open) accountDialog.close();
+        if (emailVerified || authReturn) flash(emailVerified ? 'Email verified. You’re signed in.' : 'You’re signed in.');
+      }
+      authReturn = false;
     }
   }
   async function flush() {
@@ -273,6 +318,11 @@ function startAccounts(client) {
     const nextUser = session?.user || null;
     setTimeout(() => {
       if (event === 'PASSWORD_RECOVERY') recovery = true;
+      if (event === 'INITIAL_SESSION' && authReturn && !nextUser) {
+        authReturn = false;
+        authDialog('signin');
+        message('This sign-in link could not be used in this browser. Sign in directly or request a new code.',true);
+      }
       if (nextUser?.id !== user?.id) void loadAccount(nextUser);
       else if (nextUser) {
         user = nextUser;
@@ -291,8 +341,28 @@ function startAccounts(client) {
     if (!button) return;
     const action = button.dataset.account;
     try {
-      if (['signup','signin','reset'].includes(action)) authDialog(action);
-      else if (action === 'close') accountDialog.close();
+      if (['signup','signin','reset'].includes(action)) {
+        const address = accountDialog.querySelector('[name="email"]')?.value || challenge?.address || '';
+        challenge = null;
+        authDialog(action,address);
+      } else if (action === 'show-password') {
+        const field = accountDialog.querySelector('[name="password"]');
+        const visible = field.type === 'password';
+        field.type = visible ? 'text' : 'password';
+        button.textContent = visible ? 'Hide' : 'Show';
+        button.setAttribute('aria-label',visible ? 'Hide password' : 'Show password');
+      } else if (action === 'resend-code' && challenge) {
+        const {type,address} = challenge;
+        button.disabled = true;
+        try {
+          const result = type === 'recovery' ? await client.auth.resetPasswordForEmail(address,{redirectTo}) :
+            await client.auth.resend({type:'signup',email:address});
+          if (challenge?.address === address && challenge?.type === type) {
+            message(result.error ? authError(result.error,'We couldn’t resend the code. Try again shortly.') :
+              'If the address can receive a code, check your inbox for the latest email.',Boolean(result.error));
+          }
+        } finally { button.disabled = false; }
+      } else if (action === 'close') accountDialog.close();
       else if (action === 'onboarding') onboarding();
       else if (action === 'nickname') editNickname();
       else if (action === 'retry-load') await loadAccount(user);
@@ -312,8 +382,8 @@ function startAccounts(client) {
         if (result.error) message('Google sign-in could not start. Try again.',true);
       } else if (action === 'change-password') {
         openAccount('Change password',form('send-change',
-          '<p class="description">Send a secure link to ' + escape(user.email) + ' to change your password.</p>' +
-          '<footer>' + submit('Send password link') + '</footer>'));
+          '<p class="description">Send a reset code to ' + escape(user.email) + ' to change your password.</p>' +
+          submit('Send reset code')));
       } else if (action === 'import' && user && profile && !revision && !queued && flushWeekNote()) {
         const guest = guestSnapshot();
         if (!persist(guest.workspace,guest.photos)) return;
@@ -345,18 +415,33 @@ function startAccounts(client) {
       }
       if (mode === 'signup') {
         const result = await client.auth.signUp({email:address,password:secret,options:{emailRedirectTo:redirectTo}});
-        if (result.error) message('Could not create your account. Check your email and password and try again.',true);
-        else message('Check your inbox for a verification link. Open it in this browser to finish setup.');
+        if (result.error) message(authError(result.error,'Could not create your account. Check the details and try again.'),true);
+        else if (!result.data.session) showCode('signup',address);
       } else if (mode === 'signin') {
         const result = await client.auth.signInWithPassword({email:address,password:secret});
-        if (result.error) message('Sign-in failed. Verify your email or check your password and try again.',true);
+        if (result.error?.code === 'email_not_confirmed') {
+          showCode('signup',address);
+          message('Verify your email before signing in. If you need a fresh code, select Resend code.');
+        } else if (result.error) message(authError(result.error,'Sign-in is unavailable right now. Try again.'),true);
       } else if (mode === 'reset' || mode === 'send-change') {
-        const result = await client.auth.resetPasswordForEmail(address || user.email,{redirectTo});
-        message(result.error ? 'Could not send the reset link. Try again shortly.' :
-          'If the address has an account, check your inbox and open the link in this browser.',Boolean(result.error));
+        const target = address || user.email;
+        const result = await client.auth.resetPasswordForEmail(target,{redirectTo});
+        if (result.error) message(authError(result.error,'Could not request a reset code. Try again shortly.'),true);
+        else showCode('recovery',target);
+      } else if (mode === 'code' && challenge) {
+        const {type,address:target} = challenge;
+        const token = values.get('code').trim();
+        if (!/^\d{6}$/.test(token)) { message('Enter all six digits.',true); return; }
+        const result = await client.auth.verifyOtp({email:target,token,type:type === 'signup' ? 'email' : 'recovery'});
+        if (result.error) message(authError(result.error,'We couldn’t verify that code. Try again.'),true);
+        else {
+          challenge = null;
+          recovery = type === 'recovery';
+          emailVerified = type === 'signup';
+        }
       } else if (mode === 'password') {
         const result = await client.auth.updateUser({password:secret});
-        if (result.error) message('Could not update your password. Request a fresh reset link and try again.',true);
+        if (result.error) message(authError(result.error,'Could not update your password. Request a fresh reset code and try again.'),true);
         else { recovery = false; accountDialog.close(); flash('Password updated.'); }
       } else if (mode === 'profile' || mode === 'nickname') {
         const nickname = values.get('nickname').trim();

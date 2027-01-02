@@ -1,5 +1,7 @@
 # Deploy Vindelton
 
+Already deployed? Start with [UPDATE_GUIDE.md](UPDATE_GUIDE.md).
+
 Vindelton opens directly into the workspace. Visitors can use it as guests. Their
 draft stays in their current browser. After creating an account, they can copy
 that draft into an empty account from Overview or Settings.
@@ -88,16 +90,15 @@ In **Supabase → Authentication**:
    address, including the trailing slash. Add that exact URL to the redirect
    allowlist. For a custom domain later, update these settings before switching.
 2. Enable the email/password provider, allow new registrations, and turn on
-   **Confirm email**. Leave the default confirmation and recovery templates
-   in place for the first test.
+   **Confirm email**. Set **Email OTP length** to **6** and use the two
+   templates from [the update guide](UPDATE_GUIDE.md).
 3. Configure custom SMTP using an email provider and a verified sending
    address. Supabase’s built-in email service is for limited testing and
    generally only sends to authorized project team addresses.
-4. Test verification and reset links with an address you control. Open each
-   link in the same browser profile where you first requested it, so it has
-   the sign-in verifier.
+4. Test verification and reset codes with an address you control. Enter each
+   code in the Vindelton dialog that requested it.
 
-Email/password users can request a password-change link from Account Settings.
+Email/password users can request a password-change code from Account Settings.
 Google-only users manage their Google password through Google.
 [Supabase SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp) · [Email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
 
@@ -162,7 +163,3 @@ allowlisted local redirect address.
 - `scripts/build-pages.mjs` produces the deployable `build/` folder.
 - `supabase/migrations/` holds the database schema and account access rules.
 - Third-party licenses ship alongside their bundled assets in `dist/`.
-
-
-
-Production site: https://vindelton.com/

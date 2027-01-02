@@ -433,3 +433,99 @@ input[type=color]{padding:3px 5px;cursor:pointer}
   .month-cell-date { flex-direction:column; gap:2px }
   .month-cell-date .today-badge { font-size:.67rem; padding:2px 3px }
 }
+
+@keyframes vindelton-logo-colors {
+  0%,100% { background-position:10.6% 10.8% }
+  25% { background-position:89.4% 10.8% }
+  50% { background-position:10.6% 89.5% }
+  75% { background-position:89.4% 89.5% }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #account-dialog .brand-icon { animation:vindelton-logo-colors 4s steps(1,end) infinite }
+}
+
+@font-face {
+  font-family:"Google Sans Button";
+  src:url("vendor/google-sans-latin-500.woff2") format("woff2");
+  font-weight:500;
+  font-display:swap;
+}
+#account-dialog {
+  width:min(432px,calc(100% - 24px)); padding:0; border-radius:22px;
+  border-color:var(--line); box-shadow:0 22px 74px #12102377;
+}
+#account-dialog::backdrop { background:#110d218c }
+.account-dialog-top {
+  display:flex; align-items:center; justify-content:center; position:relative; gap:9px;
+  padding:24px 57px 0;
+}
+.account-dialog-top .brand-icon { width:35px; height:35px }
+.account-wordmark { font-size:1.18rem; font-weight:800; letter-spacing:-.045em }
+.account-dialog-top [data-account="close"] { position:absolute; top:8px; right:8px; padding:7px }
+.account-dialog-content { padding:17px clamp(18px,5vw,32px) 26px; }
+.account-dialog-content h2 {
+  text-align:center; margin-bottom:18px; font-size:clamp(1.35rem,5vw,1.72rem);
+  letter-spacing:-.04em; line-height:1.2;
+}
+.account-dialog-content h2:focus { outline:none }
+.account-intro { text-align:center; margin:-8px 0 16px }
+.account-dialog-content .editor { gap:11px }
+.account-dialog-content .editor > label + .account-password-field { margin-top:-7px }
+.account-dialog-content .editor input { min-height:46px; font-size:16px }
+.account-password-field { display:flex; position:relative; align-items:center }
+.account-password-field input { padding-right:68px }
+.account-password-field [data-account="show-password"] { position:absolute; right:3px; padding:6px 10px }
+.account-google {
+  min-height:44px; width:100%; border:1px solid #747775; border-radius:8px;
+  background:#fff; color:#1f1f1f; display:flex; align-items:center; justify-content:center; gap:10px;
+  padding:0 12px; cursor:pointer; font:500 14px/20px "Google Sans Button",system-ui,sans-serif;
+}
+.account-google:hover { box-shadow:0 0 0 2px #4285f42b; background:#f7faff }
+.account-google img { display:block; width:18px; height:auto; flex:none }
+.account-divider { display:flex; align-items:center; gap:10px; margin:13px 0; font-size:.8rem; color:var(--muted) }
+.account-divider::before,.account-divider::after { content:""; flex:1; border-top:1px solid var(--line) }
+.account-dialog-content .editor > .primary { min-height:46px; width:100% }
+.account-forgot { display:flex; justify-content:flex-end; margin-top:-4px }
+.account-forgot .button { padding:3px 2px; font-size:.82rem; min-height:34px }
+.account-alternatives { justify-content:center; gap:3px; margin-top:9px; font-size:.85rem; }
+.account-alternatives .button { padding:5px 6px }
+.account-feedback:not([hidden]),.account-confirmed {
+  padding:9px 11px; margin:9px 0; border-radius:8px; background:var(--tint);
+  font-size:.875rem; color:var(--accent-text);
+}
+.account-preview-label {
+  border-radius:5px; padding:2px 5px; font-size:.62rem; font-weight:700;
+  background:var(--canvas); color:var(--muted);
+}
+.account-feedback.error:not([hidden]) { color:var(--danger); background:var(--overdue-bg) }
+.account-dialog-content .auth-code { font-variant-numeric:tabular-nums; font-size:1.3rem; letter-spacing:.28em; text-align:center }
+@media(max-width:360px) {
+  .account-dialog-top { padding-inline:45px; gap:6px }
+  .account-dialog-content { padding-inline:15px }
+}
+
+#dialog.writing-dialog {
+  --writing-sidebar:242px;
+  box-sizing:border-box; width:calc(100% - var(--writing-sidebar) - 24px); max-width:none;
+  height:calc(100dvh - 24px); max-height:none;
+  margin:12px 12px 12px calc(var(--writing-sidebar) + 12px);
+  padding:0 22px 0; border-radius:15px; background:var(--surface);
+}
+#dialog.writing-dialog > .section-head {
+  position:sticky; top:0; z-index:1; background:var(--surface); border-bottom:1px solid var(--line);
+  padding:14px 0 9px; margin-bottom:12px;
+}
+.writing-dialog #editor { min-height:calc(100% - 64px); align-content:start }
+.writing-dialog #editor > .form-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.writing-dialog #editor .entry-body-label { align-content:start }
+.writing-dialog #editor textarea[name="body"] {
+  box-sizing:border-box; min-height:max(340px,calc(100dvh - 340px)); width:100%;
+  padding:clamp(16px,4vw,46px); border-radius:10px;
+  background:var(--canvas); font-size:1.05rem; font-weight:400; line-height:1.75;
+}
+.writing-dialog #editor footer {
+  position:sticky; bottom:0; margin:0; padding:10px 0;
+  background:var(--surface); border-top:1px solid var(--line);
+}
+@media(max-width:1100px) { #dialog.writing-dialog { --writing-sidebar:208px } }
+@media(max-width:850px) { #dialog.writing-dialog { --writing-sidebar:0px; padding-inline:12px } }
